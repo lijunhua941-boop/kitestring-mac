@@ -14,10 +14,10 @@ for path in root.rglob('*'):
         continue
     if not path.is_file():
         continue
-    if path.suffix.lower() in ('.p8', '.key', '.p12', '.sqlite', '.sqlite3', '.db', '.log') or path.name in ('config.json', 'machines.json', 'aliases.json', '.env', 'state.json'):
+    if path.suffix.lower() in ('.p8', '.key', '.p12', '.sqlite', '.sqlite3', '.db', '.log', '.pyc', '.pyo') or path.name in ('direct_url.json', 'config.json', 'machines.json', 'aliases.json', '.env', 'state.json'):
         bad += 1
         continue
-    if path.name in ('dictate.mjs', 'server.py', 'Kitestring', 'vibe-host', 'HomeBridge', 'MacHome', 'DictationMenu'):
+    if path.name in ('dictate.mjs', 'server.py', 'Kitestring', 'vibe-host', 'HomeBridge', 'MacHome', 'DictationMenu', 'whisper-server', 'kite-dictation'):
         data = path.read_bytes()
         if re.search(rb'/Users/(?!demo/)\w[\w.\-]*/|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----', data):
             bad += 1

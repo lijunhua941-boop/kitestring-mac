@@ -30,6 +30,10 @@ Start a new Claude Code session and try `/kitestring`. In a new Codex session tr
 
 > Use the Kitestring skill to check local prerequisites. Report missing items without printing account or device details. Leave permissions and services alone.
 
+If an existing command name conflicts, keep your configuration. Install just the skill with `python3 scripts/install.py --client both` and run `python3 tools/toolbox/kite doctor` from the repository. Replacing or deleting an existing command is unnecessary.
+
+若已有同名工具，安装脚本会在写入前停止。可单独执行 `python3 scripts/install.py --client claude` 或 `python3 scripts/install.py --client codex`，在仓库根目录用 `python3 tools/toolbox/kite doctor` 做检查。不要覆盖别的工具。
+
 ## 2. Optional Mac Home MCP · 可选多机工具
 
 Build and enroll [Mac Home](MULTI_MAC.md) first. Move the app to its final location. **注册 MCP** in the app registers the clients it finds. For just one client, use the matching command below. If your app is in your own Applications folder, change the first line to `MH="$HOME/Applications/Mac Home.app/Contents/MacOS/HomeBridge"`.

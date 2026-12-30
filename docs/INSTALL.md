@@ -44,6 +44,8 @@ mac/.build/debug/vibe-host --help
 
 For a helper-only install, review `scripts/install.sh` first. It requires a suitable local tmux and uses the same helper locations as the app. Run `sh scripts/install.sh --no-login-item` for a deliberate user-level installation. Use the original installation method for removal. The menu bar app offers its own uninstall flow. Preserve active sessions and work first.
 
+The [optional dictation build](TOOLS.md#dictation) adds a local runtime on Apple Silicon. Use the standard build for terminal, files and desktop access. 为社区版添加本机听写时，按[听写编译说明](TOOLS.md#dictation)操作。
+
 ## Checks · 常用检查
 
 ```sh

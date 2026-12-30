@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Builds the dictation runtime Kitestring for Mac carries (docs/DECISIONS.md 5.19): everything the
+# Builds the dictation runtime Kitestring for Mac can carry: everything the
 # dictation service needs except the models, which the App downloads when the user turns local
 # dictation on (manifest.json lists them with their sha256).
 #
@@ -16,7 +16,7 @@
 #     bin/kite-dictation   the launcher the App's login agents run (voice/service/tools/bundle/kite-dictation.c)
 #     LICENSES/            the components' licenses
 #
-# Not in it (5.19 V2): web.mjs and the browser pages, the nightly optional local sources jobs, tests, eval data,
+# Not in it: web.mjs and the browser pages, the nightly optional local sources jobs, tests, eval data,
 # the README. The result is scanned locally before packaging.
 #
 # Usage: zsh scripts/build_dictation_runtime.sh [--out DIR] [--cache DIR] [--skip-whisper]
@@ -59,9 +59,8 @@ sha_of() { shasum -a 256 "$1" | cut -d' ' -f1; }
 fetch() {
   local url=$1 sha=$2 name=$3 file=$cache/dl/$3
   if [[ -f $file && $(sha_of "$file") == $sha ]]; then print -r -- "$file"; return; fi
-  curl -fL --retry 3 --silent --show-error -o "$file.part" "$url"
-  [[ $(sha_of "$file.part") == $sha ]] || { rm -f -- "$file.part"; print -u2 "校验失败：$name（sha256 不符）"; return 1; }
-  mv -f -- "$file.part" "$file"; print -r -- "$file"
+  python3 "$REPO/scripts/fetch-pinned.py" "$url" "$file" "$sha" || return 1
+  print -r -- "$file"
 }
 
 stage=$out/Dictation.new
@@ -86,8 +85,8 @@ wheels=()
 for spec in "${WHEELS[@]}"; do
   parts=(${=spec}); wheels+=("$(fetch "${parts[2]}" "${parts[3]}" "${parts[1]}")")
 done
-"$stage/python/bin/python3" -I -m pip install --quiet --no-index --no-deps --no-compile --disable-pip-version-check "${wheels[@]}"
-"$stage/python/bin/python3" -I -m pip uninstall --quiet --yes pip setuptools 2>/dev/null || true
+"$stage/python/bin/python3" -I -B -m pip install --quiet --no-index --no-deps --no-compile --disable-pip-version-check "${wheels[@]}"
+"$stage/python/bin/python3" -I -B -m pip uninstall --quiet --yes pip setuptools 2>/dev/null || true
 rm -rf -- "$stage/python/bin/"{pip,pip3,pip3.11,idle3,idle3.11,pydoc3,pydoc3.11,2to3,2to3-3.11} 2>/dev/null || true
 site=$stage/python/lib/python3.11/site-packages
 for d in sherpa_onnx sherpa_onnx_core numpy; do
@@ -104,24 +103,32 @@ done
 # grep reads everything (no -m1): stopping early would end strings with SIGPIPE under pipefail.
 ort=( ${(f)"$(strings -a "$site/sherpa_onnx/lib/libonnxruntime.dylib" | grep -xE '1\.[0-9]+\.[0-9]+')"} ); ort=${ort[1]}
 [[ $ort == 1.28.2 ]] || { print -u2 "ONNX Runtime 是 ${ort:-?}，tools/bundle/licenses 里的许可证是 1.28.2 的"; exit 1; }
-"$stage/python/bin/python3" -I -c 'import sherpa_onnx, numpy; assert hasattr(sherpa_onnx.OfflineRecognizer, "from_qwen3_asr")'
+"$stage/python/bin/python3" -I -B -c 'import sherpa_onnx, numpy; assert hasattr(sherpa_onnx.OfflineRecognizer, "from_qwen3_asr")'
 
 step "whisper.cpp $WHISPER_TAG（补丁、Metal、CoreML、静态链接）"
 wsrc=$cache/whisper.cpp wbin=$cache/whisper-server
 if (( ! skip_whisper )) || [[ ! -x $wbin ]]; then
   if [[ ! -d $wsrc/.git ]]; then git clone --quiet --depth 1 --branch "$WHISPER_TAG" https://github.com/ggml-org/whisper.cpp "$wsrc"; fi
   [[ $(git -C "$wsrc" rev-parse HEAD) == $WHISPER_COMMIT ]] || { print -u2 "whisper.cpp 不是 $WHISPER_TAG 的提交"; exit 1; }
-  git -C "$wsrc" checkout --quiet -- . && git -C "$wsrc" clean -fdq
-  git -C "$wsrc" apply "$service/patches/whisper-1.9.4-lid-once.patch"
-  cmake -S "$wsrc" -B "$cache/whisper-build" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+  # Use only files from the pinned commit. Do not reset or clean a user's source cache.
+  source_tree=$(mktemp -d "$cache/whisper-src.XXXXXXXX")
+  trap 'rm -rf -- "$source_tree"' EXIT
+  git -C "$wsrc" archive "$WHISPER_COMMIT" | tar -xf - -C "$source_tree"
+  wsrc=$source_tree
+  /usr/bin/patch -s -d "$wsrc" -p1 < "$service/patches/whisper-1.9.4-lid-once.patch"
+  cmake -S "$wsrc" -B "$source_tree/out" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+    "-DCMAKE_C_FLAGS=-ffile-prefix-map=\"$cache\"=/kitestring-runtime" \
+    "-DCMAKE_CXX_FLAGS=-ffile-prefix-map=\"$cache\"=/kitestring-runtime" \
+    "-DCMAKE_OBJC_FLAGS=-ffile-prefix-map=\"$cache\"=/kitestring-runtime" \
+    "-DCMAKE_OBJCXX_FLAGS=-ffile-prefix-map=\"$cache\"=/kitestring-runtime" \
     -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0 -DGGML_NATIVE=OFF \
     -DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON -DWHISPER_COREML=1 -DWHISPER_COREML_ALLOW_FALLBACK=1 \
     -DWHISPER_BUILD_EXAMPLES=ON -DWHISPER_BUILD_TESTS=OFF -DWHISPER_SDL2=OFF -DWHISPER_CURL=OFF > "$cache/whisper-cmake.log"
-  cmake --build "$cache/whisper-build" --config Release -j --target whisper-server > "$cache/whisper-build.log"
-  cp "$cache/whisper-build/bin/whisper-server" "$wbin"
+  cmake --build "$source_tree/out" --config Release -j "${KITE_BUILD_JOBS:-4}" --target whisper-server > "$cache/whisper-build.log"
+  cp "$source_tree/out/bin/whisper-server" "$wbin"
 fi
 cp "$wbin" "$stage/bin/whisper-server"
-cp "$wsrc/LICENSE" "$stage/LICENSES/whisper.cpp.txt"
+git -C "$cache/whisper.cpp" show "${WHISPER_COMMIT}:LICENSE" > "$stage/LICENSES/whisper.cpp.txt"
 # Static: nothing outside the system frameworks.
 if otool -L "$stage/bin/whisper-server" | tail -n +2 | grep -v -E '^\s+/(System/Library|usr/lib)/' | grep -q .; then
   print -u2 "whisper-server 链接了系统以外的库："; otool -L "$stage/bin/whisper-server" >&2; exit 1
@@ -150,6 +157,7 @@ cp "$REPO/voice/service/tools/bundle/MODELS-LICENSES.md" "$stage/LICENSES/models
 cp "$REPO/voice/service/tools/bundle/manifest.json" "$stage/manifest.json"
 
 step "检查"
+python3 -I "$REPO/scripts/prepare_dictation_payload.py" "$stage"
 python3 "$REPO/scripts/check-bundle.py" "$stage"
 node --check "$stage/service/dictate.mjs"
 # The version: a hash of every file, so any change makes the App reinstall.

@@ -39,5 +39,5 @@ python3 scripts/install.py --tools --client claude
 
 - [Mac 主程序和助手](mac)、[Mac Home](tools/machome)、[Kite、MacRelay 和 AgentLink](tools/toolbox)。
 - [听写与菜单栏工具](voice)、[其他可选组件](docs/TOOLS.md)、[Claude Code 和 Codex 技能](skills/kitestring/SKILL.md)。
-- [从源码构建](docs/INSTALL.md)使用本地临时签名。社区版默认没有推送中转和官方自动更新，听写运行环境单独构建。正式版与本地构建共享会话目录，请勿同时启动。
+- [从源码构建](docs/INSTALL.md)使用本地临时签名。社区版默认没有推送中转和官方自动更新，[听写运行环境可以单独构建](docs/TOOLS.md#dictation)。正式版与本地构建共享会话目录，请勿同时启动。
 - 本仓库的原创 Mac 源码采用 [MIT 许可](LICENSE)，第三方依赖沿用各自许可。iPhone 应用、开发者发布账号和私人环境独立于本仓库。提交问题前请读[隐私说明](SECURITY.md)。

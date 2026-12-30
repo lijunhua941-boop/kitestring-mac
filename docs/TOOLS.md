@@ -40,6 +40,22 @@ The service uses Node with built-in SQLite (tested with Node 22.24), npm and `af
 
 By default the standalone service does not discover an AI account. Set `CLAUDE_BIN` or `CODEX_BIN` to the installed executable only if you want AI cleanup. Text and selected context may then leave the Mac. Keep `DICTATE_DATA_DIR` and `DICTATE_BRIEF_FILE` outside your repository. Grant microphone access only to an app you intentionally use.
 
+### Build the optional runtime · 在社区版中加入本机听写
+
+On an Apple Silicon Mac, install the [Mac build prerequisites](INSTALL.md), Git, CMake, Node.js with npm and the full Xcode toolchain. Use a checkout path without spaces. Run this from the top of the repository. The first build downloads the pinned runtimes, source archives and packages. It compiles the speech server locally. It does not download speech models or start a login service.
+
+```sh
+(cd voice/service && npm ci --ignore-scripts)
+zsh scripts/build_dictation_runtime.sh
+zsh scripts/check_dictation_seal.sh --runtime build/dictation-runtime/Dictation
+zsh scripts/build-community.sh --with-dictation
+zsh scripts/check_dictation_seal.sh --app build/community/Kitestring.app
+```
+
+If your macOS SDK requires the alternate tmux build, combine `--local-tmux` and `--with-dictation` on the fourth line. The seal checks use a temporary home and loopback ports. They verify that startup leaves the runtime unchanged. They do not measure speech recognition quality. The locally signed app is for your own Mac. Open the dictation settings only if you want to enable the feature and download [the models](../voice/service/tools/bundle/MODELS-LICENSES.md). Use one local service at a time.
+
+使用 Apple 芯片的 Mac，先装好[编译工具](INSTALL.md)、Git、CMake、Node.js 和 npm。上面五条命令会编译听写服务、检查运行环境并生成带听写功能的本地签名应用。运行时构建与模型下载分开，模型在应用里选择启用后再下载。测试不会使用麦克风或真实录音。使用正式版时，在 Mac 菜单中配置听写即可，无需执行这些命令。
+
 ## Network guardian
 
 This component can affect which Tailscale exit node your Mac uses. It is unrelated to normal pairing. Review `tools/guardian/config.example.json`, choose your own trusted probes and prepare `tools/guardian/exits.local.json` as an ordered array of `[name, Tailscale IPv4]` pairs for approved exit nodes. The sample node identifiers are placeholders. Test with `node --test tools/guardian/engine.test.mjs`.

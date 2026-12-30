@@ -5,11 +5,23 @@ REPO=${0:A:h:h}
 cd "$REPO"
 unset KITE_IDENTITY_OVERRIDE SPARKLE_TOOLS KITE_DICTATION_RUNTIME
 local_tmux=0
-case "$#" in
-  0) ;;
-  1) [[ $1 == --local-tmux ]] || { print -u2 'Use --local-tmux to build tmux for a different SDK.'; exit 2; }; local_tmux=1 ;;
-  *) exit 2 ;;
-esac
+with_dictation=0
+for arg in "$@"; do
+  case "$arg" in
+    --local-tmux) local_tmux=1 ;;
+    --with-dictation) with_dictation=1 ;;
+    *) print -u2 'Usage: zsh scripts/build-community.sh [--local-tmux] [--with-dictation]'; exit 2 ;;
+  esac
+done
+if (( with_dictation )); then
+  export KITE_DICTATION_RUNTIME="$REPO/build/dictation-runtime/Dictation"
+  [[ $(uname -m) == arm64 && -x "$KITE_DICTATION_RUNTIME/bin/kite-dictation" && -f "$KITE_DICTATION_RUNTIME/VERSION" ]] ||
+    { print -u2 'Build the optional runtime on Apple Silicon first. See docs/TOOLS.md.'; exit 1; }
+  python3 "$REPO/scripts/check-bundle.py" "$KITE_DICTATION_RUNTIME"
+  actual=$(cd "$KITE_DICTATION_RUNTIME" && find . -type f ! -name VERSION -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256 | shasum -a 256 | cut -c1-16)
+  [[ $actual == $(cat "$KITE_DICTATION_RUNTIME/VERSION") ]] ||
+    { print -u2 'The staged dictation runtime changed. Rebuild it before packaging.'; exit 1; }
+fi
 export DERIVED=$REPO/build/community-derived
 source "$REPO/scripts/_mac_app_env.sh"
 local_build=''
@@ -44,6 +56,21 @@ env $XCB_ENV xcodebuild $XCB_FLAGS -configuration Release -destination generic/p
 for file in "$app/Contents/MacOS/Kitestring" "$app/Contents/Helpers/vibe-host"; do
   xcrun strip -S "$file"
 done
+if (( with_dictation )); then
+  runtime=$app/Contents/Resources/Dictation
+  [[ -x "$runtime/bin/kite-dictation" ]] || { print -u2 "Runtime missing in app"; exit 1; }
+  # Sign only the private build copy. Source runtime files keep their verified hashes.
+  while IFS= read -r -d '' f; do
+    extra=()
+    [[ ${f:t} != node ]] || extra=(--entitlements "$REPO/mac/App/Dictation-node.entitlements")
+    codesign --force --sign - "${extra[@]}" "$f"
+  done < <(find "$runtime" -type f \( -name '*.so' -o -name '*.dylib' -o -perm -100 \) -print0 |
+           while IFS= read -r -d '' f; do
+             if [[ $(file -b "$f") == Mach-O* ]]; then printf '%s\0' "$f"; fi
+           done)
+else
+  [[ ! -e "$app/Contents/Resources/Dictation" ]] || { print -u2 "Unexpected optional runtime"; exit 1; }
+fi
 codesign --force --sign - "$app/Contents/Helpers/tmux"
 codesign --force --sign - "$app/Contents/Helpers/vibe-host"
 # All nested code is built locally or taken from the pinned Sparkle release.
