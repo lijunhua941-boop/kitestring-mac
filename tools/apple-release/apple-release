@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""Local Xcode archive, export and signature checks for projects you own."""
+import argparse
+from pathlib import Path
+import plistlib
+import subprocess
+import sys
+
+def run(*args):
+    subprocess.run(list(map(str,args)),check=True)
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    sub = p.add_subparsers(dest='command',required=True)
+    sub.add_parser('check',help='Check Xcode, git and codesign availability')
+    a = sub.add_parser('archive',help='Build a signed local archive from your own Xcode project')
+    a.add_argument('project',type=Path)
+    a.add_argument('scheme')
+    a.add_argument('output',type=Path)
+    a.add_argument('--platform',choices=['iOS','macOS'],default='iOS')
+    e = sub.add_parser('export',help='Export a local archive without uploading')
+    e.add_argument('archive', type=Path)
+    e.add_argument('options', type=Path, help='Your own export options plist with destination=export')
+    e.add_argument('output', type=Path)
+    v = sub.add_parser('verify',help='Check a signed .app locally')
+    v.add_argument('app',type=Path)
+    args=p.parse_args()
+    if args.command=='check':
+        run('/usr/bin/xcodebuild','-version')
+        for tool in ['git','codesign','xcodebuild']:
+            run('/usr/bin/xcrun','--find',tool)
+        return
+    if args.command=='verify':
+        if args.app.suffix!='.app' or not args.app.is_dir():
+            sys.exit('Select an existing .app.')
+        return run('/usr/bin/codesign','--verify','--strict','--deep',args.app.resolve())
+    if args.output.exists() or args.output.is_symlink():
+        sys.exit('Choose a new output path.')
+    if args.command=='archive':
+        flags={'.xcodeproj':'-project','.xcworkspace':'-workspace'}
+        if args.project.suffix not in flags or not args.project.is_dir() or args.output.suffix!='.xcarchive':
+            sys.exit('Expected an Xcode project or workspace and a new .xcarchive path.')
+        if args.scheme.startswith('-'):
+            sys.exit('Invalid scheme.')
+        return run('/usr/bin/xcodebuild','archive',flags[args.project.suffix],args.project.resolve(),'-scheme',args.scheme,
+                   '-configuration','Release','-destination','generic/platform='+args.platform,'-archivePath',args.output.resolve())
+    if args.archive.suffix!='.xcarchive' or not args.archive.is_dir():
+        sys.exit('Select an existing .xcarchive.')
+    with args.options.open('rb') as file:
+        opts=plistlib.load(file)
+    if opts.get('destination')!='export':
+        sys.exit('Only destination=export is accepted.')
+    run('/usr/bin/xcodebuild','-exportArchive','-archivePath',args.archive.resolve(),
+        '-exportOptionsPlist',args.options.resolve(),'-exportPath',args.output.resolve())
+
+if __name__=='__main__':
+    try:
+        main()
+    except (OSError,subprocess.CalledProcessError,plistlib.InvalidFileException):
+        sys.exit('Check your paths and Xcode configuration. No upload requested.')

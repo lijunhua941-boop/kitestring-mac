@@ -1,0 +1,170 @@
+diff --git a/examples/server/server.cpp b/examples/server/server.cpp
+index b745f4d..b0cb614 100644
+--- a/examples/server/server.cpp
++++ b/examples/server/server.cpp
+@@ -477,6 +477,42 @@ bool parse_str_to_bool(const std::string & s) {
+     return false;
+ }
+ 
++// Kitestring patch. The language probabilities of the window the state currently holds (the first
++// window right after whisper_full on audio of up to 30 s), from one decoder step on that encoding:
++// what whisper_lang_auto_detect computes after running the encoder once more. Fills `lang_probs`
++// (whisper_lang_max_id() + 1 entries) and returns the most probable language id, or -1 when the
++// state does not hold the first window (the caller then falls back to whisper_lang_auto_detect).
++static int lang_probs_from_state(struct whisper_context * ctx, int n_threads, std::vector<float> & lang_probs) {
++    if (whisper_encoded_offset_ms(ctx) != 0) {
++        return -1;
++    }
++    const whisper_token sot = whisper_token_sot(ctx);
++    if (whisper_decode(ctx, &sot, 1, 0, n_threads) != 0) {
++        return -1;
++    }
++    const float * logits = whisper_get_logits(ctx);
++    if (logits == nullptr) {
++        return -1;
++    }
++    const int n_lang = whisper_lang_max_id() + 1;
++    std::vector<std::pair<float, int>> ids;
++    ids.reserve(n_lang);
++    for (int i = 0; i < n_lang; ++i) {
++        ids.emplace_back(logits[whisper_token_lang(ctx, i)], i);
++    }
++    std::sort(ids.begin(), ids.end(), [](const std::pair<float, int> & a, const std::pair<float, int> & b) { return a.first > b.first; });
++    const float max = ids[0].first;
++    double sum = 0.0;
++    for (auto & kv : ids) {
++        kv.first = exp(kv.first - max);
++        sum += kv.first;
++    }
++    for (auto & kv : ids) {
++        lang_probs[kv.second] = float(kv.first / sum);
++    }
++    return ids[0].second;
++}
++
+ void get_req_parameters(const Request & req, whisper_params & params)
+ {
+     if (req.has_file("offset_t"))
+@@ -1075,7 +1111,13 @@ int main(int argc, char ** argv) {
+             // Only compute language probabilities if requested (expensive operation)
+             if (!params.no_language_probabilities) {
+                 std::vector<float> lang_probs(whisper_lang_max_id() + 1, 0.0f);
+-                const auto detected_lang_id = whisper_lang_auto_detect(ctx, 0, params.n_threads, lang_probs.data());
++                // Kitestring patch: whisper_full just encoded the first window into the state; the
++                // language logits are one decoder step on that encoding (whisper_lang_auto_detect
++                // would run the encoder once more). Only when the state still holds the first window.
++                int detected_lang_id = lang_probs_from_state(ctx, params.n_threads, lang_probs);
++                if (detected_lang_id < 0) {
++                    detected_lang_id = whisper_lang_auto_detect(ctx, 0, params.n_threads, lang_probs.data());
++                }
+                 jres["detected_language"] = whisper_lang_str_full(detected_lang_id);
+                 jres["detected_language_probability"] = lang_probs[detected_lang_id];
+                 jres["language_probabilities"] = json::object();
+diff --git a/include/whisper.h b/include/whisper.h
+index 545084e..f6d3f93 100644
+--- a/include/whisper.h
++++ b/include/whisper.h
+@@ -633,6 +633,10 @@ extern "C" {
+     // Language id associated with the context's default state
+     WHISPER_API int whisper_full_lang_id(struct whisper_context * ctx);
+ 
++    // Kitestring patch: the audio offset (ms) of the window whose encoder output the default state
++    // currently holds (what whisper_decode() would attend to), or -1 when there is none.
++    WHISPER_API int whisper_encoded_offset_ms(struct whisper_context * ctx);
++
+     // Language id associated with the provided state
+     WHISPER_API int whisper_full_lang_id_from_state(struct whisper_state * state);
+ 
+diff --git a/src/whisper.cpp b/src/whisper.cpp
+index 66130cf..508dda2 100644
+--- a/src/whisper.cpp
++++ b/src/whisper.cpp
+@@ -851,6 +851,10 @@ struct whisper_state {
+     int32_t n_fail_p = 0; // number of logprob threshold failures
+     int32_t n_fail_h = 0; // number of entropy threshold failures
+ 
++    // Kitestring patch: the mel offset (in 10 ms frames) of the window the encoder output
++    // (and the cross-attention KV) currently holds; -1 before any encode or for other audio.
++    int32_t encoded_seek = -1;
++
+     // number of decoders for which we have constructed the KV cache
+     int32_t kv_self_n_dec = 0;
+ 
+@@ -2501,6 +2505,8 @@ static bool whisper_encode_internal(
+     wstate.t_encode_us += ggml_time_us() - t_start_us;
+     wstate.n_encode++;
+ 
++    wstate.encoded_seek = mel_offset; // Kitestring patch
++
+     return !(abort_callback && abort_callback(abort_callback_data));
+ }
+ 
+@@ -6934,6 +6940,12 @@ int whisper_full_with_state(
+         }
+     }
+ 
++    // Kitestring patch: whatever the encoder holds is of other audio now.
++    state->encoded_seek = -1;
++    // Kitestring patch: set when the language auto-detection below encoded the first window, so the
++    // main loop does not encode the same window again (it used to: two encoder passes per auto decode).
++    bool lid_encoded_seek0 = false;
++
+     // auto-detect language if not specified
+     if (params.language == nullptr || strlen(params.language) == 0 || strcmp(params.language, "auto") == 0 || params.detect_language) {
+         std::vector<float> probs(whisper_lang_max_id() + 1, 0.0f);
+@@ -6952,6 +6964,7 @@ int whisper_full_with_state(
+         }
+         state->lang_id = lang_id;
+         params.language = whisper_lang_str(lang_id);
++        lid_encoded_seek0 = state->encoded_seek == 0;
+ 
+         WHISPER_LOG_INFO("%s: auto-detected language: %s (p = %f)\n", __func__, params.language, probs[whisper_lang_id(params.language)]);
+         if (params.detect_language) {
+@@ -7149,17 +7162,23 @@ int whisper_full_with_state(
+             break;
+         }
+ 
+-        if (params.encoder_begin_callback) {
+-            if (params.encoder_begin_callback(ctx, state, params.encoder_begin_callback_user_data) == false) {
+-                WHISPER_LOG_ERROR("%s: encoder_begin_callback returned false - aborting\n", __func__);
+-                break;
++        // Kitestring patch: the language detection above already encoded this window (seek 0) into
++        // the same state (encoder output and cross-attention KV); decode from it directly.
++        if (lid_encoded_seek0 && seek == 0 && state->encoded_seek == 0) {
++            lid_encoded_seek0 = false;
++        } else {
++            if (params.encoder_begin_callback) {
++                if (params.encoder_begin_callback(ctx, state, params.encoder_begin_callback_user_data) == false) {
++                    WHISPER_LOG_ERROR("%s: encoder_begin_callback returned false - aborting\n", __func__);
++                    break;
++                }
+             }
+-        }
+ 
+-        // encode audio features starting at offset seek
+-        if (!whisper_encode_internal(*ctx, *state, seek, params.n_threads, params.abort_callback, params.abort_callback_user_data)) {
+-            WHISPER_LOG_ERROR("%s: failed to encode\n", __func__);
+-            return -6;
++            // encode audio features starting at offset seek
++            if (!whisper_encode_internal(*ctx, *state, seek, params.n_threads, params.abort_callback, params.abort_callback_user_data)) {
++                WHISPER_LOG_ERROR("%s: failed to encode\n", __func__);
++                return -6;
++            }
+         }
+ 
+         // if there is a very short audio segment left to process, we remove any past prompt since it tends
+@@ -8057,6 +8076,14 @@ int whisper_full_lang_id(struct whisper_context * ctx) {
+     return ctx->state->lang_id;
+ }
+ 
++// Kitestring patch: the audio offset (ms) of the window the encoder output currently holds, or -1.
++int whisper_encoded_offset_ms(struct whisper_context * ctx) {
++    if (ctx == nullptr || ctx->state == nullptr || ctx->state->encoded_seek < 0) {
++        return -1;
++    }
++    return ctx->state->encoded_seek * 10;
++}
++
+ static int64_t map_processed_to_original_time(int64_t processed_time, const std::vector<vad_time_mapping> & mapping_table) {
+     if (mapping_table.empty()) {
+         return processed_time;

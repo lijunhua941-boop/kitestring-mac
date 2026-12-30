@@ -1,0 +1,8 @@
+{
+  "name": "dictation-bundle-tool",
+  "private": true,
+  "description": "esbuild, pinned, for scripts/build_dictation_runtime.sh (one file of the service for Kitestring for Mac)",
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}

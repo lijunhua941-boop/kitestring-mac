@@ -1,0 +1,29 @@
+// Build settings of Kitestring for Mac (mac/project.yml). Identity: Identity.xcconfig.
+#include "Identity.xcconfig"
+// Same number as the helper it carries (mac/Sources/VibeHostCore/State.swift helperVersion), so the
+// two are easy to match up (scripts/_mac_app_env.sh refuses a build where they differ); the build
+// number increases with every DMG (scripts/release_mac_app.sh refuses one not above the appcast's).
+MARKETING_VERSION = 0.36.2
+CURRENT_PROJECT_VERSION = 64
+// Personal vs public build (docs/DECISIONS.md 5.12). The Mac App has no personal feature yet: the
+// switch exists so both builds are made and scanned (scripts/check_public_mac_app.sh). Override per
+// build: xcodebuild … KITE_PERSONAL=NO. Passed as a Swift flag, as on the iPhone.
+KITE_PERSONAL = NO
+// A public build uses the support page. Keep a personal contact out of Info.plist even with a signing override.
+KITE_CONTACT_YES =
+KITE_CONTACT_NO = $(KITE_PUBLIC_SUPPORT_EMAIL)
+KITE_CONTACT = $(KITE_CONTACT_$(KITE_PERSONAL))
+KITE_PERSONAL_FLAG_YES = -DKITE_PERSONAL
+KITE_PERSONAL_FLAG_NO =
+OTHER_SWIFT_FLAGS = $(inherited) $(KITE_PERSONAL_FLAG_$(KITE_PERSONAL))
+PRODUCT_NAME = $(KITE_MAC_APP_NAME)
+PRODUCT_BUNDLE_IDENTIFIER = $(KITE_MAC_BUNDLE_ID)
+MACOSX_DEPLOYMENT_TARGET = 14.0
+// The helper and tmux copied into Contents/Helpers (built before xcodebuild by
+// scripts/test_mac_app.sh / scripts/release_mac_app.sh; the build fails when they are missing).
+// Defaults are where `swift build -c release --arch arm64 --arch x86_64` and
+// scripts/build_bundled_tmux.sh put them; KITE_TMUX_VERSION is the one place naming the bundled
+// tmux (scripts/_mac_app_env.sh reads it; the hash pin lives in build_bundled_tmux.sh).
+KITE_TMUX_VERSION = 3.6b
+KITE_HELPER_BINARY = $(SRCROOT)/.build/apple/Products/Release/vibe-host
+KITE_TMUX_BINARY = $(SRCROOT)/../build/bundled-tmux/out/tmux-$(KITE_TMUX_VERSION)

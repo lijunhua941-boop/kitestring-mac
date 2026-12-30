@@ -1,0 +1,39 @@
+
+  >_ OpenAI Codex (v0.163.0)
+     /tmp/proj
+
+• Model changed to fake-model medium for Plan
+mode.
+
+
+› q
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  Question 1/2 (2 unanswered)
+  Which synthetic option?
+
+  › 1. Red (Recommended)  first
+    2. Blue               second
+    3. None of the above  Optionally, add
+                          details in notes
+                          (tab)
+
+  tab to add notes | enter to submit answer
+  ←/→ to navigate questions | esc to interrupt

@@ -1,0 +1,91 @@
+{
+  "_about": "Models Kitestring for Mac downloads when local dictation is turned on (docs/DECISIONS.md 5.19 V4), all from Hugging Face at fixed commits. Each file is checked against its sha256 before it is put in place; `check` must exist afterwards, relative to the models folder. The Qwen3-ASR files are byte-identical to those of sherpa-onnx's GitHub release sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25 (the same sha256), which downloads too slowly from GitHub in some regions.",
+  "models": [
+    {
+      "id": "whisper",
+      "title": "Whisper large-v3-turbo",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo.bin",
+      "size": 1624555275,
+      "sha256": "1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69",
+      "unpack": "none",
+      "file": "ggml-large-v3-turbo.bin",
+      "check": "ggml-large-v3-turbo.bin"
+    },
+    {
+      "id": "whisper-coreml",
+      "title": "Whisper encoder for the Neural Engine (CoreML)",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo-encoder.mlmodelc.zip",
+      "size": 1173393014,
+      "sha256": "84bedfe895bd7b5de6e8e89a0803dfc5addf8c0c5bc4c937451716bf7cf7988a",
+      "unpack": "zip",
+      "file": "ggml-large-v3-turbo-encoder.mlmodelc.zip",
+      "check": "ggml-large-v3-turbo-encoder.mlmodelc/coremldata.bin",
+      "unpackedSizes": {
+        "coremldata.bin": 319,
+        "metadata.json": 1767,
+        "model.mil": 1148532,
+        "weights/weight.bin": 1273969152
+      }
+    },
+    {
+      "id": "asr2-conv-frontend",
+      "title": "Qwen3-ASR 0.6B front end",
+      "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/resolve/68818b2313fe77bd06f6a7c5068ff3ef59d02b8a/conv_frontend.onnx",
+      "size": 44148281,
+      "sha256": "d22dc4423e0940e49884e903d2ea2f7e5567c14fc1aed97e4e26d6b8f208ef9e",
+      "unpack": "none",
+      "file": "asr2-conv_frontend.onnx",
+      "check": "sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/conv_frontend.onnx"
+    },
+    {
+      "id": "asr2-encoder",
+      "title": "Qwen3-ASR 0.6B encoder",
+      "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/resolve/68818b2313fe77bd06f6a7c5068ff3ef59d02b8a/encoder.int8.onnx",
+      "size": 182491662,
+      "sha256": "60748d3e6744a57c9c91e1b17424a6c2990567e8adceb0783940c03ed98fa9d9",
+      "unpack": "none",
+      "file": "asr2-encoder.int8.onnx",
+      "check": "sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/encoder.int8.onnx"
+    },
+    {
+      "id": "asr2-decoder",
+      "title": "Qwen3-ASR 0.6B decoder",
+      "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/resolve/68818b2313fe77bd06f6a7c5068ff3ef59d02b8a/decoder.int8.onnx",
+      "size": 755914231,
+      "sha256": "4f6885be5959ae26af3089d38ee7972c5fafbeeb1cf8d5e76eab6d8b61ca5771",
+      "unpack": "none",
+      "file": "asr2-decoder.int8.onnx",
+      "check": "sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/decoder.int8.onnx"
+    },
+    {
+      "id": "asr2-merges",
+      "title": "Qwen3-ASR 0.6B tokenizer merges",
+      "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/resolve/68818b2313fe77bd06f6a7c5068ff3ef59d02b8a/tokenizer/merges.txt",
+      "size": 1671853,
+      "sha256": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5",
+      "unpack": "none",
+      "file": "asr2-tokenizer-merges.txt",
+      "check": "sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/tokenizer/merges.txt"
+    },
+    {
+      "id": "asr2-tokenizer-config",
+      "title": "Qwen3-ASR 0.6B tokenizer settings",
+      "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/resolve/68818b2313fe77bd06f6a7c5068ff3ef59d02b8a/tokenizer/tokenizer_config.json",
+      "size": 12487,
+      "sha256": "4942d005604266809309cabc9f4e9cb89ce855d59b14681fdc0e1cc62ea26c4c",
+      "unpack": "none",
+      "file": "asr2-tokenizer-tokenizer_config.json",
+      "check": "sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/tokenizer/tokenizer_config.json"
+    },
+    {
+      "id": "asr2-vocab",
+      "title": "Qwen3-ASR 0.6B tokenizer vocabulary",
+      "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/resolve/68818b2313fe77bd06f6a7c5068ff3ef59d02b8a/tokenizer/vocab.json",
+      "size": 2776833,
+      "sha256": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910",
+      "unpack": "none",
+      "file": "asr2-tokenizer-vocab.json",
+      "check": "sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/tokenizer/vocab.json"
+    }
+  ]
+}

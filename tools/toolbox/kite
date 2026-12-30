@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+"""Portable, opt-in front end for Kitestring and Mac Home. No machine inventory on disk."""
+import argparse
+import json
+import os
+from pathlib import Path
+import plistlib
+import re
+import shutil
+import subprocess as sp
+import sys
+from urllib.parse import urlsplit
+
+HOME = Path.home()
+ROOT = Path(__file__).resolve().parents[2]
+APPS = [HOME / 'Applications', Path('/Applications')]
+AGENTS = ['claude', 'codex', 'kimi', 'minimax', 'agy']
+USAGE = 'Run kite --help for commands. Mac Home is optional.'
+
+class Stop(Exception):
+    pass
+
+def run(argv, timeout=30):
+    result = sp.run(list(map(str, argv)), capture_output=True, text=True, timeout=timeout)
+    if result.returncode:
+        raise Stop(Path(argv[0]).name + ' failed. Check the app, pairing and permissions on the selected Mac.')
+    return result.stdout
+
+def bridge():
+    options = [p / 'Mac Home.app/Contents/MacOS/HomeBridge' for p in APPS]
+    if os.environ.get('MACHOME_BIN'):
+        options = [Path(os.environ['MACHOME_BIN'])]
+    elif shutil.which('machome'):
+        options.append(Path(shutil.which('machome')))
+    for p in options:
+        if p.is_absolute() and p.is_file() and os.access(p, os.X_OK) and p.resolve() != Path(__file__).resolve():
+            return p
+    raise Stop('Open Mac Home from Applications or set MACHOME_BIN to your HomeBridge executable.')
+
+def mh(*args, timeout=30):
+    response = json.loads(run([bridge(), *args], timeout))
+    if not isinstance(response, dict) or response.get('Error'):
+        raise Stop('Mac Home did not confirm the request.')
+    return response
+
+def nodes():
+    result = mh('list').get('Nodes', [])
+    if not result or any(not n.get('ID') for n in result):
+        raise Stop('No members found. Open Mac Home and pair the Macs first.')
+    return result
+
+def targets(value):
+    inventory = nodes()
+    chosen = []
+    for label in value.split(','):
+        label = label.strip().lower()
+        if not label or label == 'all':
+            raise Stop('Select explicit IDs or local aliases. Bulk actions require a list of targets.')
+        hits = [n for n in inventory if n['ID'].lower() == label
+                or (len(label) >= 6 and n['ID'].lower().startswith(label))
+                or n.get('Alias', '').lower() == label
+                or (label == 'local' and n.get('Route') == '本机')]
+        if len(hits) != 1 or not hits[0].get('Online'):
+            raise Stop('A target is offline, unknown or ambiguous. No commands sent.')
+        if hits[0]['ID'] not in chosen:
+            chosen.append(hits[0]['ID'])
+    return chosen
+
+def results(chosen, response):
+    items = response.get('Results', [])
+    if len(items) != len(chosen) or set(r.get('ID') for r in items) != set(chosen) or any(r.get('OK') is not True for r in items):
+        raise Stop('Not all devices confirmed success. Inspect each machine before retrying.')
+    return items
+
+def appinfo(name):
+    for p in APPS:
+        path = p / (name + '.app') / 'Contents/Info.plist'
+        if path.is_file():
+            with path.open('rb') as file:
+                return plistlib.load(file).get('CFBundleShortVersionString') or 'installed'
+    return 'optional / not found'
+
+def doctor():
+    print('Kitestring:', appinfo('Kitestring'))
+    print('Mac Home:', appinfo('Mac Home'))
+    for agent in AGENTS:
+        print(agent, 'available' if shutil.which(agent) else 'optional / not found')
+    helper = HOME / '.local/bin/vibeterm'
+    print('vibeterm:', 'installed' if os.access(helper, os.X_OK) else 'open Kitestring for setup')
+    for client, root in skill_dirs().items():
+        print(client, 'skill:', 'installed' if (root / 'SKILL.md').is_file() else 'optional / not found')
+
+def skill_dirs():
+    return {'claude': HOME / '.claude/skills/kitestring', 'codex': HOME / '.agents/skills/kitestring'}
+
+def handoff():
+    root = run(['git','rev-parse','--show-toplevel']).strip()
+    rev = run(['git','-C',root,'rev-parse','HEAD']).strip()
+    if not re.fullmatch('[0-9a-f]{40,64}', rev):
+        raise Stop('No committed revision.')
+    dirty = bool(run(['git','-C',root,'status','--porcelain']))
+    print('Commit', rev)
+    print('Uncommitted changes stay on this Mac.' if dirty else 'Working tree clean.')
+    print('On the second Mac, fetch the chosen branch and confirm git rev-parse HEAD matches before testing.')
+
+def mac_command(args):
+    if args.cmd == 'check':
+        for n in nodes():
+            print(n['ID'], n.get('Alias',''), n.get('Route',''), 'online' if n.get('Online') else 'offline')
+        return
+    if args.cmd == 'versions' and not args.to:
+        for app in ('Kitestring','Mac Home','DictationMenu'):
+            print(app, appinfo(app))
+        return
+    chosen = targets(args.to)
+    dest = ','.join(chosen)
+    if args.cmd == 'versions':
+        for item in results(chosen, mh('version','Kitestring.app','--to',dest)):
+            app = item.get('App') or {}
+            print(item['ID'], app.get('Version','not installed'), app.get('Build',''))
+    elif args.cmd == 'run':
+        argv = args.argv
+        if argv and argv[0] == '--':
+            argv = argv[1:]
+        if not argv or not os.path.isabs(argv[0]):
+            raise Stop('Pass an absolute executable after --')
+        for item in results(chosen, mh('run','--to',dest,'--',*argv,timeout=1810)):
+            print(item['ID'], item.get('Message','').rstrip())
+    elif args.cmd == 'files':
+        if len(chosen) != 1 or Path(args.folder).is_absolute() or '..' in Path(args.folder).parts or args.folder.startswith('-'):
+            raise Stop('Use one device and a relative path inside a shared folder.')
+        extra = ['--volume', args.volume] if args.volume else []
+        data = mh('files',args.folder,'--to',dest,*extra).get('Files',{})
+        if data.get('ID') != dest or not os.path.isabs(data.get('Path','')):
+            raise Stop('The mount could not be verified.')
+        print(data['Path'])
+    elif args.cmd == 'screen-check':
+        if len(chosen) != 1:
+            raise Stop('Check one desktop at a time.')
+        report = mh('screen-check','--to',dest).get('Screen',{})
+        if report.get('Allowed') is not True:
+            raise Stop('Connection blocked or unknown. Check the display chain in Mac Home.')
+        print('Screen path allowed. Open it in Mac Home if needed.')
+
+def agent(args):
+    tool = shutil.which(args.client)
+    if not tool:
+        raise Stop('Install and sign in to the selected assistant in its own app first.')
+    if args.client == 'claude':
+        cmd = [tool, '-p', '--permission-mode', 'plan', '--tools', '']
+    else:
+        cmd = [tool, 'exec','--ephemeral','--sandbox','read-only','-']
+    result = sp.run(cmd, text=True, input=args.prompt)
+    return result.returncode
+
+def open_site(args):
+    parsed = urlsplit(args.url)
+    if (parsed.scheme != 'https' or not parsed.hostname or parsed.username is not None
+            or parsed.password is not None or any(c.isspace() for c in args.url) or '\\' in args.url):
+        raise Stop('Use an HTTPS link without login information.')
+    if args.cmd == 'xread' and parsed.hostname not in ('x.com','www.x.com','twitter.com','www.twitter.com'):
+        raise Stop('Use a public X page.')
+    return sp.call(['/usr/bin/open',args.url])
+
+def main():
+    program = Path(sys.argv[0]).name
+    argv = sys.argv[1:]
+    if program == 'agentlink' and argv and argv[0] in ('claude','codex'):
+        argv.insert(0,'ask')
+    if program in ['localpass','xread']:
+        argv.insert(0,program)
+    if program == 'macrelay' and (not argv or argv[0] == 'list'):
+        argv = ['check'] + argv[1:]
+    if not argv or argv == ['help']:
+        argv = ['doctor'] if not argv else ['--help']
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest='cmd', required=True)
+    sub.add_parser('doctor',help='Local prerequisites without account details')
+    sub.add_parser('handoff',help='Show the commit and whether it is clean')
+    sub.add_parser('check',help='Show paired device IDs, aliases and routes locally')
+    for name in ['versions','run','files','screen-check']:
+        p = sub.add_parser(name)
+        p.add_argument('--to',required=name != 'versions',help='Device ID or a local alias, comma-separated for run/versions')
+        if name == 'run':
+            p.add_argument('argv',nargs=argparse.REMAINDER,help='-- /absolute/program [args]')
+        elif name == 'files':
+            p.add_argument('folder',nargs='?',default='.')
+            p.add_argument('--volume')
+    p = sub.add_parser('ask',help='Explicitly send a prompt to your own assistant')
+    p.add_argument('client',choices=['claude','codex'])
+    p.add_argument('prompt')
+    for name in ['localpass','xread']:
+        sub.add_parser(name,help='Open an HTTPS page in your own default browser').add_argument('url')
+    args = parser.parse_args(argv)
+    if args.cmd == 'doctor':
+        doctor()
+    elif args.cmd == 'handoff':
+        handoff()
+    elif args.cmd == 'ask':
+        return agent(args)
+    elif args.cmd in ('localpass','xread'):
+        return open_site(args)
+    else:
+        mac_command(args)
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main())
+    except (Stop, ValueError, OSError, sp.TimeoutExpired) as err:
+        print('kite:', str(err) if isinstance(err, Stop) else 'Operation could not be verified. '+USAGE, file=sys.stderr)
+        sys.exit(1)

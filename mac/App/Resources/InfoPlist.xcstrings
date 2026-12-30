@@ -1,0 +1,126 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSDesktopFolderUsageDescription": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Von Kitestring gestartete Coding-Sitzungen arbeiten in deinem Ordner „Schreibtisch“."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coding sessions started from Kitestring work in your Desktop folder."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las sesiones de programación iniciadas desde Kitestring trabajan en tu carpeta Escritorio."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les sessions de codage lancées depuis Kitestring travaillent dans votre dossier Bureau."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kitestring から開始したコーディングセッションは「デスクトップ」フォルダで作業します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从 Kitestring 启动的编程会话会在你的「桌面」文件夹里工作。"
+          }
+        }
+      }
+    },
+    "NSDocumentsFolderUsageDescription": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Von Kitestring gestartete Coding-Sitzungen arbeiten in deinem Ordner „Dokumente“."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coding sessions started from Kitestring work in your Documents folder."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las sesiones de programación iniciadas desde Kitestring trabajan en tu carpeta Documentos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les sessions de codage lancées depuis Kitestring travaillent dans votre dossier Documents."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kitestring から開始したコーディングセッションは「書類」フォルダで作業します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从 Kitestring 启动的编程会话会在你的「文稿」文件夹里工作。"
+          }
+        }
+      }
+    },
+    "NSDownloadsFolderUsageDescription": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Von Kitestring gestartete Coding-Sitzungen arbeiten in deinem Ordner „Downloads“."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coding sessions started from Kitestring work in your Downloads folder."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las sesiones de programación iniciadas desde Kitestring trabajan en tu carpeta Descargas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les sessions de codage lancées depuis Kitestring travaillent dans votre dossier Téléchargements."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kitestring から開始したコーディングセッションは「ダウンロード」フォルダで作業します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从 Kitestring 启动的编程会话会在你的「下载」文件夹里工作。"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

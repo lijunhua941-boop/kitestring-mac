@@ -1,0 +1,49 @@
+#!/usr/bin/python3
+# -*- coding: utf-8 -*-
+"""Run the local Claude Code CLI with normal consent checks. Record only completion time and exit status."""
+import datetime
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+HOME = os.path.expanduser("~")
+LAST = os.path.join(HOME, ".local", "state", "agentlink", "wrapper-last.json")
+BLOCKED = ("--dangerously-skip-permissions", "--allow-dangerously-skip-permissions")
+SAFE_MODES = ("default", "plan")
+
+
+def refuse(msg):
+    sys.stderr.write("agentlink-claude: %s\n" % msg)
+    sys.exit(126)
+
+
+def main(argv):
+    args = argv[1:]
+    for i, a in enumerate(args):
+        key = a.split("=", 1)[0]
+        if key in BLOCKED:
+            refuse("不允许从 Codex 跳过 Claude Code 的权限确认（%s）" % key)
+        if key == "--permission-mode":
+            mode = a.split("=", 1)[1] if "=" in a else (args[i + 1] if i + 1 < len(args) else "")
+            if mode not in SAFE_MODES:
+                refuse("--permission-mode 只允许 %s" % " / ".join(SAFE_MODES))
+    path = os.pathsep.join([os.path.join(HOME, ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin", os.environ.get("PATH", "")])
+    claude = shutil.which("claude", path=path)
+    if not claude or os.path.realpath(claude) == os.path.realpath(__file__):
+        refuse("找不到 claude 命令")
+    env = dict(os.environ)
+    rc = subprocess.call([claude] + args, env=env)
+    try:
+        os.makedirs(os.path.dirname(LAST), exist_ok=True)
+        with open(LAST + ".tmp", "w") as f:
+            json.dump({"at": datetime.datetime.now(datetime.timezone.utc).isoformat(), "rc": rc, "pid": os.getpid()}, f)
+        os.replace(LAST + ".tmp", LAST)
+    except OSError:
+        pass
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

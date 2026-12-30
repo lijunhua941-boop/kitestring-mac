@@ -1,0 +1,20 @@
+{
+  "tailscale": "/Applications/Tailscale.app/Contents/MacOS/tailscale",
+  "nodes": [
+    {"id": "REPLACE_PRIMARY_ID", "ip": "100.64.0.1", "name": "Primary"},
+    {"id": "REPLACE_SECONDARY_ID", "ip": "100.64.0.2", "name": "Secondary"}
+  ],
+  "intervalMs": 15000,
+  "failureThreshold": 3,
+  "cooldownMs": 120000,
+  "settleMs": 5000,
+  "commandTimeoutMs": 10000,
+  "probeTimeoutMs": 8000,
+  "quorum": 2,
+  "lockPort": 47931,
+  "probes": [
+    {"url": "https://www.gstatic.com/generate_204", "status": 204},
+    {"url": "https://cp.cloudflare.com/generate_204", "status": 204},
+    {"url": "https://www.apple.com/library/test/success.html", "status": 200}
+  ]
+}

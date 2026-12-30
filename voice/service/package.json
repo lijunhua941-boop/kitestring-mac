@@ -1,0 +1,18 @@
+{
+  "name": "dictate",
+  "version": "1.0.0",
+  "description": "Local speech service for Kitestring for Mac",
+  "main": "proxy.mjs",
+  "scripts": {
+    "start": "node proxy.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "type": "commonjs",
+  "dependencies": {
+    "opencc-js": "^1.4.2",
+    "pinyin-pro": "^3.29.4"
+  },
+  "private": true
+}

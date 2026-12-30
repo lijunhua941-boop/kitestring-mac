@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- No sandbox (the helper edits ~/.ssh/authorized_keys and runs the user's shell) and no extra
+     hardened-runtime exceptions. Applied by scripts/release_mac_app.sh when it signs the App. -->
+<plist version="1.0">
+<dict/>
+</plist>

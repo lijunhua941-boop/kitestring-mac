@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>org.kitestring.MacHome</string>
+<key>CFBundleExecutable</key><string>MacHome</string>
+<key>CFBundleName</key><string>Mac Home</string>
+<key>CFBundleIconFile</key><string>Home.icns</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>1.2.4</string>
+<key>CFBundleVersion</key><string>18</string>
+<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>NSLocalNetworkUsageDescription</key><string>发现其他家庭 Mac，通过局域网直接读写共享文件。</string>
+<key>NSBonjourServices</key><array><string>_machome._tcp</string></array>
+<key>NSRemovableVolumesUsageDescription</key><string>让已配对的家庭 Mac 访问外接盘。</string>
+<key>NSDocumentsFolderUsageDescription</key><string>向你的家庭 Mac 共享文稿。</string>
+<key>NSDesktopFolderUsageDescription</key><string>向你的家庭 Mac 共享桌面。</string>
+<key>NSDownloadsFolderUsageDescription</key><string>向你的家庭 Mac 共享下载目录。</string>
+</dict></plist>

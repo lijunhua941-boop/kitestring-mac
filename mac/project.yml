@@ -1,0 +1,128 @@
+# Kitestring for Mac: the menu bar App (docs/MAC_APP.md). scripts/test_mac_app.sh and
+# scripts/release_mac_app.sh regenerate the project before building:
+#   xcodegen generate --spec mac/project.yml   (writes mac/KitestringMac.xcodeproj, committed like the iPhone one)
+# Build settings and identity: mac/App/App.xcconfig, mac/App/Identity.xcconfig. The App is built
+# unsigned; scripts/release_mac_app.sh signs it inside out (tmux, vibe-host, Sparkle, the App).
+name: KitestringMac
+options:
+  minimumXcodeGenVersion: 2.38.0
+  developmentLanguage: en
+  deploymentTarget:
+    macOS: "14.0"
+packages:
+  # The helper's own package (this directory): the App links VibeHostCore.
+  VibeHost:
+    path: .
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.9.6
+configFiles:
+  Debug: App/App.xcconfig
+  Release: App/App.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    SWIFT_EMIT_LOC_STRINGS: YES
+    ENABLE_HARDENED_RUNTIME: YES
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+  configs:
+    # Release is universal (arm64 + x86_64, like the helper and tmux it carries).
+    Debug:
+      ONLY_ACTIVE_ARCH: YES
+    Release:
+      ONLY_ACTIVE_ARCH: NO
+targets:
+  Kitestring:
+    type: application
+    platform: macOS
+    sources:
+      - path: App/Sources
+      - path: App/Resources
+    dependencies:
+      - package: VibeHost
+        product: VibeHostCore
+      # 远程查看与操作 (docs/DESKTOP.md): DesktopService runs in the App, never in vibe-host.
+      - package: VibeHost
+        product: DesktopHostCore
+      - package: Sparkle
+        product: Sparkle
+    settings:
+      base:
+        INFOPLIST_FILE: App/Info.plist
+        CODE_SIGN_ENTITLEMENTS: App/Kitestring.entitlements
+        GENERATE_INFOPLIST_FILE: NO
+        COMBINE_HIDPI_IMAGES: YES
+        # App/Resources/Assets.xcassets (scripts/make_mac_icon.swift): actool writes AppIcon.icns and
+        # Assets.car and adds CFBundleIconFile / CFBundleIconName to the built Info.plist.
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    postBuildScripts:
+      # Contents/Helpers/{vibe-host,tmux} and Resources/helper/ (what `vibe-host install
+      # --from-bundle` copies to ~/.local/share/vibeterm). Built beforehand, never here.
+      - name: Embed helper and tmux
+        basedOnDependencyAnalysis: false
+        script: |
+          set -eu
+          contents="$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH"
+          for f in "$KITE_HELPER_BINARY" "$KITE_TMUX_BINARY"; do
+            [ -x "$f" ] || { echo "error: missing $f (scripts/test_mac_app.sh builds it)"; exit 1; }
+          done
+          mkdir -p "$contents/Helpers" "$contents/Resources/helper/zsh"
+          install -m 755 "$KITE_HELPER_BINARY" "$contents/Helpers/vibe-host"
+          install -m 755 "$KITE_TMUX_BINARY" "$contents/Helpers/tmux"
+          install -m 755 "$SRCROOT/../scripts/vibeterm-start.command" "$contents/Resources/helper/vibeterm-start.command"
+          for z in .zshenv .zprofile .zshrc .zlogin; do install -m 644 "$SRCROOT/../scripts/zsh/$z" "$contents/Resources/helper/zsh/$z"; done
+          install -m 644 "$SRCROOT/../THIRD_PARTY_NOTICES.md" "$contents/Resources/THIRD_PARTY_NOTICES.md"
+          # 本机听写 (docs/DECISIONS.md 5.19): Resources/Dictation is the runtime that
+          # scripts/build_dictation_runtime.sh made (KITE_DICTATION_RUNTIME, release builds), and
+          # Library/LaunchAgents its three login agents (SMAppService), each started by kite-dictation.
+          rm -rf "$contents/Resources/Dictation"
+          rm -f "$contents/Library/LaunchAgents/"*.dictation.*.plist
+          if [ -n "${KITE_DICTATION_RUNTIME:-}" ]; then
+            [ -x "$KITE_DICTATION_RUNTIME/bin/kite-dictation" ] || { echo "error: $KITE_DICTATION_RUNTIME is not a dictation runtime"; exit 1; }
+            ditto "$KITE_DICTATION_RUNTIME" "$contents/Resources/Dictation"
+            mkdir -p "$contents/Library/LaunchAgents"
+            for role in whisper asr2 service; do
+              label="$PRODUCT_BUNDLE_IDENTIFIER.dictation.$role"
+              cat > "$contents/Library/LaunchAgents/$label.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>Label</key><string>$label</string>
+            <key>BundleProgram</key><string>Contents/Resources/Dictation/bin/kite-dictation</string>
+            <key>ProgramArguments</key><array><string>kite-dictation</string><string>$role</string></array>
+            <key>AssociatedBundleIdentifiers</key><array><string>$PRODUCT_BUNDLE_IDENTIFIER</string></array>
+            <key>RunAtLoad</key><true/>
+            <key>KeepAlive</key><true/>
+            <key>ThrottleInterval</key><integer>10</integer>
+            <key>ProcessType</key><string>Interactive</string>
+          </dict>
+          </plist>
+          PLIST
+              plutil -lint -s "$contents/Library/LaunchAgents/$label.plist"
+            done
+          fi
+  KitestringMacTests:
+    type: bundle.unit-test
+    platform: macOS
+    # The App's own logic (App/Sources/Core: launch, login item, refresh, pairing window, folder
+    # tick, wording) is compiled into the tests as well, so they run it without the UI.
+    sources: [App/Tests, App/Sources/Core]
+    dependencies:
+      - package: VibeHost
+        product: VibeHostCore
+      - package: VibeHost
+        product: DesktopHostCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(KITE_MAC_BUNDLE_ID).tests
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_NAME: KitestringMacTests
+schemes:
+  Kitestring:
+    build:
+      targets:
+        Kitestring: all
+    test:
+      targets: [KitestringMacTests]

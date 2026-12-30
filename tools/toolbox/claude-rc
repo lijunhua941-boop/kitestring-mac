@@ -1,0 +1,5 @@
+#!/bin/sh
+# Start only on a direct request from the local user. No saved session material.
+set -eu
+if [ "$#" -ne 0 ]; then echo 'Usage: claude-rc' >&2; exit 2; fi
+exec claude remote-control

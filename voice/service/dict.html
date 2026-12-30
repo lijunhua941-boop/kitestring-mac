@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>语音词典</title>
+<style>
+  :root { --bg:#f6f6f4; --card:#fff; --fg:#1a1a1a; --mute:#6b6b6b; --line:#e4e4e0; --acc:#1a1a1a; --accfg:#fff; --warn:#b4541a; --ok:#2f7d32; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#141414; --card:#1e1e1e; --fg:#eee; --mute:#9a9a9a; --line:#2e2e2e; --acc:#eee; --accfg:#111; --warn:#e3925a; --ok:#7cc47f; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.45 -apple-system, system-ui, "PingFang SC", sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px 16px 48px; }
+  h1 { font-size: 22px; margin: 4px 0 4px; }
+  .sub { color: var(--mute); font-size: 13px; margin-bottom: 16px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+  h2 { font-size: 16px; margin: 0 0 4px; }
+  .hint { color: var(--mute); font-size: 13px; margin: 0 0 10px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+  .stat b { display: block; font-size: 20px; }
+  .stat span { color: var(--mute); font-size: 12px; }
+  .row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+  .row:first-of-type { border-top: none; }
+  .term { flex: 1 1 160px; min-width: 0; word-break: break-word; }
+  .meta { color: var(--mute); font-size: 12px; }
+  button, select, input { font: inherit; color: inherit; }
+  button { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+  button.primary { background: var(--acc); color: var(--accfg); border-color: var(--acc); }
+  button.on { background: var(--acc); color: var(--accfg); border-color: var(--acc); }
+  input[type=text], input[type=search], select { border: 1px solid var(--line); background: var(--bg); border-radius: 8px; padding: 6px 10px; }
+  input[type=search] { width: 100%; margin-bottom: 8px; }
+  form { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  form input[type=text] { flex: 1 1 120px; min-width: 0; }
+  .tag { font-size: 11px; border-radius: 6px; padding: 1px 6px; border: 1px solid var(--line); color: var(--mute); }
+  .tag.active { color: var(--ok); border-color: var(--ok); }
+  .tag.local { color: var(--warn); border-color: var(--warn); }
+  .arrow { color: var(--mute); }
+  .empty { color: var(--mute); font-size: 13px; padding: 6px 0; }
+  .more { width: 100%; margin-top: 8px; }
+  .tag.warn { color: var(--warn); border-color: var(--warn); }
+  details summary { cursor: pointer; color: var(--mute); font-size: 13px; padding: 6px 0; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px 16px; font-size: 13px; }
+  .grid2 div b { font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <h1>语音词典</h1>
+  <div class="sub">越用越懂你：同一处在两天里各改过一次就会自动纠正；识别时优先这些词。</div>
+
+  <section>
+    <div class="stats" id="stats"></div>
+  </section>
+
+  <section>
+    <h2>从你的修改里学习</h2>
+    <p class="hint">每次你发出听写后，服务把「识别原文 → 屏幕上的整理结果 → 你发出的文字」逐段分成四类：认错的字（A）、润色多加被你删掉的（B）、润色删掉被你补回的（C）、你自己改主意的（D，不学）。学到的东西都在本页，能停用；被你改回去一次就自动降级。</p>
+    <div id="learning"></div>
+  </section>
+
+  <section>
+    <h2>偏好规则</h2>
+    <p class="hint">你在语音输入页点「修改」提出的意见里，可以泛化的会记在这里，润色时优先遵守。可以改字、停用或删除；也可以直接添加一条。</p>
+    <form id="addRule">
+      <input type="text" name="text" placeholder="例如：数字保留汉字写法，不转阿拉伯数字" required>
+      <button class="primary">添加</button>
+    </form>
+    <div id="rules"></div>
+  </section>
+
+  <section>
+    <h2>最近的修改记录</h2>
+    <p class="hint">每次「修改」都会存下原文、整理结果、你的意见和最终版，作为以后润色的示例和回归测试样本。</p>
+    <div id="revisions"></div>
+  </section>
+
+  <section>
+    <h2>纠错规则</h2>
+    <p class="hint">「已启用」的规则在你的 Mac 本地直接替换，并提示 Whisper。候选规则在另一天再出现一次就会自动启用（手机键盘读到的修改算半次），也可以手动启用或拒绝。</p>
+    <form id="addCorr">
+      <input type="text" name="wrong" placeholder="识别成（错）" required>
+      <span class="arrow">→</span>
+      <input type="text" name="right" placeholder="应该是（对）" required>
+      <button class="primary">添加</button>
+    </form>
+    <div id="corrections"></div>
+    <details id="tombsBox"><summary id="tombsSum"></summary><p class="hint">被拒绝、或被你改回去而降级的纠错不会再被自动学回来；点「恢复」重新启用。</p><div id="tombs"></div></details>
+  </section>
+
+  <section>
+    <h2>结尾幻觉过滤</h2>
+    <p class="hint">识别结果末尾总出现、你每次都删掉的同一段话（例如静音时 Whisper 编出的「请订阅」之类），删过两次、且历史上你从没保留过它，就在整段识别的结尾自动去掉；只看结尾，绝不删整段。你把它补回去一次就停用。</p>
+    <div id="blacklist"></div>
+  </section>
+
+  <section>
+    <h2>词汇</h2>
+    <p class="hint">权重越高越优先提示给识别模型。标着「仅本机」的词只给本机 Whisper 用，不会发给 Claude 润色；点「可发给润色」才会发。</p>
+    <form id="addTerm">
+      <textarea name="term" rows="3" placeholder="新词，一行一个；也可以用逗号、顿号分隔，一次粘贴整批（如：Madera verde、PET泡沫、vibe coding）" required style="flex:1 1 100%;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:6px 10px;font:inherit;color:inherit;resize:vertical"></textarea>
+      <button class="primary">添加</button>
+    </form>
+    <input type="search" id="q" placeholder="搜索词汇">
+    <div id="terms"></div>
+    <button class="more" id="more" hidden>显示更多</button>
+  </section>
+</main>
+<script>
+const api = async (body) => {
+  const r = await fetch('/v1/dictate/lexicon', { method: 'POST', credentials: 'same-origin',
+    headers: { 'content-type': 'application/json', 'x-happy-dictate': '1' }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status);
+  return r.json();
+};
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const CAT = { person: '人名', company: '公司', product: '产品', place: '地点', business: '业务', tech: '技术', project: '项目', other: '其他' };
+let data = { terms: [], corrections: [], stats: {} }, shown = 60;
+
+async function load() { data = await api({ action: 'list' }); render(); }
+
+function render() {
+  const s = data.stats || {};
+  const active = data.corrections.filter((c) => c.status === 'active').length;
+  document.getElementById('stats').innerHTML = [
+    [s.dictations || 0, '次听写'], [s.with_feedback || 0, '次学到了你的最终文字'],
+    [active, '条已启用纠错'], [data.corrections.reduce((n, c) => n + (c.hits || 0), 0), '次纠错替换'], [data.terms.length, '个词汇'],
+    [s.ms_whisper ? Math.round(s.ms_whisper) + ' ms' : '–', '平均识别'], [s.ms_polish ? (s.ms_polish / 1000).toFixed(1) + ' s' : '–', '平均润色'],
+  ].map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
+
+  const rules = data.rules || [];
+  document.getElementById('rules').innerHTML = rules.length ? rules.map((r) => `
+    <div class="row" style="${r.status === 'active' ? '' : 'opacity:.45'}">
+      <div class="term"><b>${esc(r.text)}</b><div class="meta">#${r.id} · ${r.source === 'user' ? '手动添加' : r.source === 'edit' ? '从你的修改归纳（已通过回放）' : '来自修改意见'} · ${new Date(r.created_at).toLocaleDateString('zh-CN')} · <span class="tag ${r.status === 'active' ? 'active' : ''}">${r.status === 'active' ? '已启用' : '已停用'}</span></div></div>
+      <button data-rule-edit="${r.id}" data-text="${esc(r.text)}">改字</button>
+      <button data-rule-status="${r.id}" data-status="${r.status === 'active' ? 'rejected' : 'active'}">${r.status === 'active' ? '停用' : '启用'}</button>
+      <button data-rule-del="${r.id}">删除</button>
+    </div>`).join('') : '<div class="empty">还没有。润色后点「修改」说出意见，可泛化的会自动出现在这里。</div>';
+  const revs = data.revisions || [];
+  document.getElementById('revisions').innerHTML = revs.length ? revs.map((r) => `
+    <div class="row"><div class="term">
+      <div class="meta">${new Date(r.created_at).toLocaleString('zh-CN')} · ${r.kind === 'copy' ? '复制前手动修改' : '修改意见'}${r.rule_id ? ' · 产生偏好 #' + r.rule_id : ''}${r.translated ? ' · 译文（不作示例）' : ''}</div>
+      <div><span class="meta">整理结果：</span>${esc(r.before || '')}</div>
+      ${r.kind === 'copy' ? '' : `<div><span class="meta">修改意见：</span><b>${esc(r.instruction)}</b></div>`}
+      <div><span class="meta">最终版：</span>${esc(r.after)}</div>
+    </div><button data-rev-undo="${r.id}">不作示例</button></div>`).join('') : '<div class="empty">还没有修改记录。</div>';
+
+  const L = data.learning || {}, lad = L.ladder || {}, sig = L.signals || {}, br = L.breaker || {}, ind = L.inductions || {};
+  const step = (on, cfgOn, need) => on ? '<span class="tag active">已开启</span>' : cfgOn === false ? '<span class="tag">设置里关闭</span>' : `<span class="tag">还差 ${Math.max(0, need - (lad.finals || 0))} 次</span>`;
+  const brk = (b, name) => b ? `${name}：最近 ${b.window} 次替换里被改回 ${b.undone} 次${b.paused ? ' · <span class="tag warn">已暂停自动启用</span>' : ''}` : '';
+  document.getElementById('learning').innerHTML = `<div class="grid2">
+    <div><b>已发出 ${lad.finals || 0} 次</b><div class="meta">认错字（A）从第一天起学${lad.config ? `；示例 ${lad.config.retrievalMinFinals} 次起、归纳规则与结尾过滤 ${lad.config.rulesMinFinals} 次起` : ''}</div></div>
+    <div>润色示例 ${step(lad.retrieval, lad.config && lad.config.retrieval, lad.config ? lad.config.retrievalMinFinals : 30)}<br>归纳规则 ${step(lad.rules, lad.config && lad.config.rules, lad.config ? lad.config.rulesMinFinals : 100)}<br>结尾过滤 ${step(lad.blacklist, lad.config && lad.config.blacklist, lad.config ? lad.config.rulesMinFinals : 100)}</div>
+    <div>修改信号：A ${sig.A || 0} · B ${sig.B || 0} · C ${sig.C || 0} · D ${sig.D || 0}<div class="meta">来自 ${sig.dictations || 0} 次听写（保留 90 天）</div></div>
+    <div>${brk(br.A, '纠错')}<br>${brk(br.H, '结尾过滤')}<div class="meta">归纳尝试 ${ind.attempts || 0} 次，通过回放 ${ind.passed || 0} 次</div></div>
+  </div>`;
+
+  const ST = { active: ['已启用', 'active'], candidate: ['候选', ''], inactive: ['久未命中，已休眠', ''], demoted: ['被你改回，已降级', 'warn'], rejected: ['已拒绝', 'warn'] };
+  const tag = (st) => `<span class="tag ${(ST[st] || ['', ''])[1]}">${(ST[st] || [st])[0]}</span>`;
+  const cmeta = (c) => `${+(+c.count).toFixed(1)} 次${c.days > 1 ? `（${c.days} 天）` : ''} · 替换 ${c.hits || 0} 次${c.undone ? ` · 被改回 ${c.undone} 次` : ''} · ${tag(c.status)}`;
+  const tomb = (c) => c.status === 'rejected' || c.status === 'demoted';
+  const cs = data.corrections.filter((c) => !tomb(c));
+  document.getElementById('corrections').innerHTML = cs.length ? cs.map((c) => `
+    <div class="row">
+      <div class="term">${esc(c.wrong)} <span class="arrow">→</span> <b>${esc(c.right)}</b>
+        <div class="meta">${cmeta(c)}</div></div>
+      ${c.status === 'active' ? '' : `<button data-corr="${c.id}" data-status="active">启用</button>`}
+      <button data-corr="${c.id}" data-status="rejected">${c.status === 'active' ? '停用' : '拒绝'}</button>
+    </div>`).join('') : '<div class="empty">还没有。你修改听写结果后，这里会自动出现。</div>';
+  const ts = data.corrections.filter(tomb);
+  document.getElementById('tombsBox').hidden = !ts.length;
+  document.getElementById('tombsSum').textContent = `不再自动学的纠错（${ts.length}）`;
+  document.getElementById('tombs').innerHTML = ts.map((c) => `
+    <div class="row"><div class="term">${esc(c.wrong)} <span class="arrow">→</span> ${esc(c.right)}<div class="meta">${cmeta(c)}</div></div>
+      <button data-corr="${c.id}" data-status="active">恢复</button></div>`).join('');
+  const bl = data.blacklist || [];
+  document.getElementById('blacklist').innerHTML = bl.length ? bl.map((b) => `
+    <div class="row" style="${b.status === 'active' ? '' : 'opacity:.6'}">
+      <div class="term">${esc(b.text)}<div class="meta">删过 ${+(+b.count).toFixed(1)} 次 · 去掉 ${b.hits || 0} 次${b.undone ? ` · 被补回 ${b.undone} 次` : ''} · ${tag(b.status)}</div></div>
+      ${b.status === 'active' ? `<button data-bl="${b.id}" data-status="rejected">停用</button>` : `<button data-bl="${b.id}" data-status="active">启用</button>`}
+    </div>`).join('') : '<div class="empty">还没有。识别结果末尾同一段话被你删过两次后会出现在这里。</div>';
+
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  const list = data.terms.filter((t) => !q || t.term.toLowerCase().includes(q));
+  document.getElementById('terms').innerHTML = list.slice(0, shown).map((t) => `
+    <div class="row" style="${t.enabled ? '' : 'opacity:.45'}">
+      <div class="term"><b>${esc(t.term)}</b>
+        <div class="meta">${CAT[t.category] || t.category} · 用过 ${t.hits} 次 · <span class="tag ${t.local_only ? 'local' : ''}">${t.local_only ? '仅本机' : '可发给润色'}</span></div></div>
+      <select data-weight="${t.id}" data-term="${esc(t.term)}">${[3, 2, 1].map((w) => `<option value="${w}" ${t.weight === w ? 'selected' : ''}>权重 ${w}</option>`).join('')}</select>
+      <button data-share="${t.id}" data-term="${esc(t.term)}" data-val="${t.local_only ? 0 : 1}">${t.local_only ? '可发给润色' : '改为仅本机'}</button>
+      <button data-enable="${t.id}" data-term="${esc(t.term)}" data-val="${t.enabled ? 0 : 1}">${t.enabled ? '停用' : '启用'}</button>
+      <button data-del="${t.id}">删除</button>
+    </div>`).join('') || '<div class="empty">没有匹配的词</div>';
+  document.getElementById('more').hidden = list.length <= shown;
+}
+
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  try {
+    if (b.dataset.corr) await api({ action: 'correction', id: b.dataset.corr, status: b.dataset.status });
+    else if (b.dataset.bl) await api({ action: 'blacklist', id: b.dataset.bl, status: b.dataset.status });
+    else if (b.dataset.ruleEdit) { const t = prompt('修改规则', b.dataset.text); if (t == null || !t.trim()) return; await api({ action: 'rule_update', id: b.dataset.ruleEdit, text: t }); }
+    else if (b.dataset.ruleStatus) await api({ action: 'rule_update', id: b.dataset.ruleStatus, status: b.dataset.status });
+    else if (b.dataset.ruleDel) { if (!confirm('删除这条偏好？')) return; await api({ action: 'rule_delete', id: b.dataset.ruleDel }); }
+    else if (b.dataset.share) await api({ action: 'upsert', term: b.dataset.term, local_only: Number(b.dataset.val) });
+    else if (b.dataset.enable) await api({ action: 'upsert', term: b.dataset.term, enabled: Number(b.dataset.val) });
+    else if (b.dataset.del) { if (!confirm('删除这个词？')) return; await api({ action: 'delete', id: b.dataset.del }); }
+    else if (b.dataset.revUndo) { if (!confirm('这条不再作为润色示例？')) return; await api({ action: 'revision_undo', id: b.dataset.revUndo }); }
+    else if (b.id === 'more') { shown += 100; return render(); }
+    else return;
+    await load();
+  } catch (err) { alert('操作失败：' + err.message); }
+});
+document.addEventListener('change', async (e) => {
+  const s = e.target.closest('select[data-weight]'); if (!s) return;
+  try { await api({ action: 'upsert', term: s.dataset.term, weight: Number(s.value) }); await load(); } catch (err) { alert('操作失败：' + err.message); }
+});
+document.getElementById('q').addEventListener('input', () => { shown = 60; render(); });
+document.getElementById('addCorr').addEventListener('submit', async (e) => {
+  e.preventDefault(); const f = e.target;
+  try { await api({ action: 'add_correction', wrong: f.wrong.value, right: f.right.value }); f.reset(); await load(); } catch (err) { alert('添加失败：' + err.message); }
+});
+document.getElementById('addRule').addEventListener('submit', async (e) => {
+  e.preventDefault(); const f = e.target;
+  try { await api({ action: 'rule_add', text: f.text.value }); f.reset(); await load(); } catch (err) { alert('添加失败：' + err.message); }
+});
+document.getElementById('addTerm').addEventListener('submit', async (e) => {
+  e.preventDefault(); const f = e.target, btn = f.querySelector('button');
+  // Batch import: one term per line, or separated by ，、；; ASCII commas split
+  // too, except inside names like "Co., Ltd.".
+  const all = [...new Set(String(f.term.value).split(/\n|[，、;；]|(?<!\.),/).map((t) => t.trim()).filter(Boolean))];
+  const tooLong = all.filter((t) => t.length > 60), terms = all.filter((t) => t.length <= 60);
+  if (!terms.length) { if (tooLong.length) alert(`词太长（超过 60 字）：${tooLong.join('、')}`); return; }
+  // Existing terms keep their weight; only new ones start at 3.
+  const known = new Set(((data && data.terms) || []).map((t) => String(t.term).toLowerCase()));
+  btn.disabled = true;
+  let ok = 0; const failed = [];
+  try {
+    for (const t of terms) {
+      try { await api(known.has(t.toLowerCase()) ? { action: 'upsert', term: t } : { action: 'upsert', term: t, weight: 3 }); ok++; } catch { failed.push(t); }
+    }
+  } finally { btn.disabled = false; }
+  f.term.value = failed.join('\n'); // keep what failed, so it can be retried
+  try { await load(); } catch {}
+  if (terms.length > 1 || failed.length || tooLong.length) {
+    alert(`已添加 ${ok} 个词，立即生效${failed.length ? `；失败 ${failed.length} 个（已留在输入框）` : ''}${tooLong.length ? `；太长未加 ${tooLong.length} 个` : ''}`);
+  }
+});
+load().catch((err) => { document.querySelector('main').insertAdjacentHTML('beforeend', `<p>加载失败：${esc(err.message)}</p>`); });
+</script>
+</body>
+</html>

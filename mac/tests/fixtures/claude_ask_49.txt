@@ -1,0 +1,45 @@
+
+ ▐▛███▛█   Claude Code v2.1.287
+▝▜██████▀  Opus 5.5 · Claude Max
+ ▝▝   ▝▝   /…/scratchpad/tui/fresh
+
+▎ Your voice can help guide AI
+▎ Take 15 min to share your experiences with
+▎ Anthropic Interviewer. Start now
+
+❯ Run this exact shell command with the Bash
+  tool: touch probe-file.txt
+
+  Ran 1 shell command
+  ⎿  Interrupted · What should Claude do instead?
+
+✻ Worked for 3s · done 10:37 AM
+
+❯ Use the AskUserQuestion tool to ask me which
+  color I prefer: red, green or blue. Do nothing
+  else.
+─────────────────────────────────────────────────
+ ☐ Color
+
+Which color do you prefer?
+
+❯ 1. Red
+     Red
+  2. Green
+     Green
+  3. Blue
+     Blue
+  4. Type something.
+─────────────────────────────────────────────────
+  5. Chat about this
+
+Enter to select · ↑/↓ to navigate · Esc to cancel
+
+
+
+
+
+
+
+
+

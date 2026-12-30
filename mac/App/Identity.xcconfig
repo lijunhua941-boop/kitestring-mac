@@ -1,0 +1,10 @@
+// Community build. No developer account, publisher credentials or update feed.
+KITE_MAC_BUNDLE_ID = org.kitestring.community.mac
+KITE_MAC_APP_NAME = Kitestring
+KITE_CODE_SIGN_IDENTITY = -
+KITE_SPARKLE_FEED_URL =
+KITE_SPARKLE_PUBLIC_ED_KEY =
+KITE_WEBSITE_URL =
+KITE_PRIVACY_URL =
+KITE_URL_SCHEME = kitestring
+KITE_PUBLIC_SUPPORT_EMAIL =
